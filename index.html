@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lead Response Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080808;
+      --surface: #111111;
+      --surface2: #181818;
+      --border: #242424;
+      --accent: #e63946;
+      --accent-dim: rgba(230, 57, 70, 0.12);
+      --text: #f0f0f0;
+      --text-muted: #666;
+      --text-dim: #999;
+      --green: #2ecc71;
+      --radius: 6px;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    /* Subtle grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: 
+        linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 48px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo-block h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 42px;
+      letter-spacing: 2px;
+      line-height: 1;
+      color: var(--text);
+    }
+
+    .logo-block h1 span { color: var(--accent); }
+
+    .logo-block p {
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-top: 4px;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* Config row */
+    .config-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    input, textarea, select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      padding: 12px 16px;
+      width: 100%;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    select option { background: var(--surface2); }
+
+    /* Lead input */
+    .lead-section { margin-bottom: 24px; }
+
+    textarea {
+      resize: vertical;
+      min-height: 180px;
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    textarea::placeholder { color: var(--text-muted); }
+
+    /* Generate button */
+    .btn-generate {
+      width: 100%;
+      padding: 16px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 20px;
+      letter-spacing: 3px;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 40px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-generate:hover:not(:disabled) {
+      background: #ff4757;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(230,57,70,0.3);
+    }
+
+    .btn-generate:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-generate .loading-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      background: rgba(255,255,255,0.5);
+      width: 0%;
+      animation: loading 2s ease-in-out infinite;
+      display: none;
+    }
+
+    .btn-generate.loading .loading-bar { display: block; }
+
+    @keyframes loading {
+      0% { width: 0%; left: 0; }
+      50% { width: 60%; }
+      100% { width: 0%; left: 100%; }
+    }
+
+    /* Error */
+    .error-box {
+      background: rgba(230,57,70,0.1);
+      border: 1px solid rgba(230,57,70,0.3);
+      border-radius: var(--radius);
+      padding: 16px;
+      color: #ff6b7a;
+      font-size: 14px;
+      margin-bottom: 24px;
+      display: none;
+    }
+
+    /* Results */
+    .results { display: none; }
+    .results.visible { display: block; }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .results-header h2 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 28px;
+      letter-spacing: 2px;
+    }
+
+    .badge {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(230,57,70,0.3);
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 10px 20px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: all 0.15s;
+      letter-spacing: 0.3px;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .tab-content { display: none; padding-top: 24px; }
+    .tab-content.active { display: block; }
+
+    /* Output cards */
+    .output-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .output-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+    }
+
+    .output-card-header span {
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .copy-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      padding: 5px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.5px;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .copy-btn.copied {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .output-body {
+      padding: 20px;
+      font-size: 14px;
+      line-height: 1.75;
+      color: var(--text-dim);
+      white-space: pre-wrap;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .subject-line {
+      font-weight: 600;
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .coaching-card {
+      background: rgba(230,57,70,0.06);
+      border: 1px solid rgba(230,57,70,0.2);
+    }
+
+    .coaching-card .output-card-header {
+      background: rgba(230,57,70,0.08);
+      border-bottom-color: rgba(230,57,70,0.2);
+    }
+
+    .coaching-card .output-card-header span { color: var(--accent); }
+
+    /* Call script specific styling */
+    .call-script { white-space: pre-wrap; }
+
+    /* Footer */
+    footer {
+      margin-top: 60px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+
+    @media (max-width: 600px) {
+      .config-row { grid-template-columns: 1fr; }
+      header { flex-direction: column; align-items: flex-start; gap: 16px; }
+      .logo-block h1 { font-size: 32px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+
+    <header>
+      <div class="logo-block">
+        <h1>LEAD<span>AGENT</span></h1>
+        <p>AI-Powered BDC Response Generator</p>
+      </div>
+      <div class="status-dot">
+        <div class="dot"></div>
+        ONLINE
+      </div>
+    </header>
+
+    <!-- Config -->
+    <div class="config-row">
+      <div class="field-group">
+        <label>Store Name</label>
+        <input type="text" id="storeName" placeholder="e.g. Grieco Chevrolet Fort Lauderdale" />
+      </div>
+      <div class="field-group">
+        <label>Brand / Franchise</label>
+        <input type="text" id="brand" placeholder="e.g. Chevrolet" />
+      </div>
+    </div>
+
+    <!-- Lead Input -->
+    <div class="lead-section">
+      <div class="field-group">
+        <label>Raw CRM Lead Data</label>
+        <textarea id="leadData" placeholder="Paste raw lead data from eLEADS or your CRM here...
+
+Example:
+Customer: John Smith
+Email: jsmith@email.com
+Phone: 954-555-0192
+Vehicle of Interest: 2024 Chevrolet Silverado 1500 LT
+Source: Cars.com
+Inquiry: Asking about availability and best price
+Time: Today 9:42am
+Notes: Submitted finance app, 680 credit score indicated"></textarea>
+      </div>
+    </div>
+
+    <!-- Generate Button -->
+    <button class="btn-generate" id="generateBtn" onclick="generate()">
+      GENERATE RESPONSE PACKAGE
+      <div class="loading-bar"></div>
+    </button>
+
+    <!-- Error -->
+    <div class="error-box" id="errorBox"></div>
+
+    <!-- Results -->
+    <div class="results" id="results">
+      <div class="results-header">
+        <h2>RESPONSE PACKAGE</h2>
+        <span class="badge">READY TO SEND</span>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('email', this)">Email</button>
+        <button class="tab-btn" onclick="switchTab('text', this)">Text Message</button>
+        <button class="tab-btn" onclick="switchTab('call', this)">Call Script</button>
+        <button class="tab-btn" onclick="switchTab('coaching', this)">Coaching Note</button>
+      </div>
+
+      <!-- Email Tab -->
+      <div class="tab-content active" id="tab-email">
+        <div class="output-card">
+          <div class="output-card-header">
+            <span>Email</span>
+            <button class="copy-btn" onclick="copyOutput('emailFull', this)">Copy</button>
+          </div>
+          <div class="output-body">
+            <div class="subject-line" id="emailSubject"></div>
+            <div id="emailBody"></div>
+            <textarea id="emailFull" style="display:none"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Text Tab -->
+      <div class="tab-content" id="tab-text">
+        <div class="output-card">
+          <div class="output-card-header">
+            <span>Text Message</span>
+            <button class="copy-btn" onclick="copyOutput('textMsg', this)">Copy</button>
+          </div>
+          <div class="output-body" id="textMsg"></div>
+        </div>
+      </div>
+
+      <!-- Call Script Tab -->
+      <div class="tab-content" id="tab-call">
+        <div class="output-card">
+          <div class="output-card-header">
+            <span>Call Script</span>
+            <button class="copy-btn" onclick="copyOutput('callScript', this)">Copy</button>
+          </div>
+          <div class="output-body call-script" id="callScript"></div>
+        </div>
+      </div>
+
+      <!-- Coaching Tab -->
+      <div class="tab-content" id="tab-coaching">
+        <div class="output-card coaching-card">
+          <div class="output-card-header">
+            <span>Manager Coaching Note</span>
+            <button class="copy-btn" onclick="copyOutput('coachingNote', this)">Copy</button>
+          </div>
+          <div class="output-body" id="coachingNote"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      Powered by Claude AI &mdash; For authorized dealership use only
+    </footer>
+  </div>
+
+  <script>
+    async function generate() {
+      const storeName = document.getElementById('storeName').value.trim();
+      const brand = document.getElementById('brand').value.trim();
+      const leadData = document.getElementById('leadData').value.trim();
+      const btn = document.getElementById('generateBtn');
+      const errorBox = document.getElementById('errorBox');
+
+      errorBox.style.display = 'none';
+      document.getElementById('results').classList.remove('visible');
+
+      if (!storeName || !brand || !leadData) {
+        errorBox.textContent = 'Please fill in Store Name, Brand, and Lead Data before generating.';
+        errorBox.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.classList.add('loading');
+      btn.textContent = 'GENERATING...';
+      const bar = document.createElement('div');
+      bar.className = 'loading-bar';
+      btn.appendChild(bar);
+
+      try {
+        const res = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ leadData, storeName, brand })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          throw new Error(data.error || 'Unknown error occurred.');
+        }
+
+        // Populate Email
+        document.getElementById('emailSubject').textContent = 'Subject: ' + (data.email?.subject || '');
+        document.getElementById('emailBody').textContent = data.email?.body || '';
+        document.getElementById('emailFull').value = `Subject: ${data.email?.subject || ''}\n\n${data.email?.body || ''}`;
+
+        // Populate Text
+        document.getElementById('textMsg').textContent = data.text || '';
+
+        // Populate Call Script
+        document.getElementById('callScript').textContent = data.callScript || '';
+
+        // Populate Coaching
+        document.getElementById('coachingNote').textContent = data.coachingNote || '';
+
+        document.getElementById('results').classList.add('visible');
+
+        // Scroll to results
+        document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+      } catch (err) {
+        errorBox.textContent = 'Error: ' + err.message;
+        errorBox.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('loading');
+        btn.innerHTML = 'GENERATE RESPONSE PACKAGE <div class="loading-bar"></div>';
+      }
+    }
+
+    function switchTab(tabName, btnEl) {
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tabName).classList.add('active');
+      btnEl.classList.add('active');
+    }
+
+    function copyOutput(elementId, btn) {
+      const el = document.getElementById(elementId);
+      const text = el.tagName === 'TEXTAREA' ? el.value : el.textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+          btn.classList.remove('copied');
+        }, 2000);
+      });
+    }
+  </script>
+</body>
+</html>
